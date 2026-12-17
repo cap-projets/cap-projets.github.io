@@ -138,7 +138,10 @@ function mk(o) {
 
 /* ---------- Annuaire ---------- */
 function dirOf(r) { return state.annuaire.find(p => p.role === "directeur" && (p.unites || []).includes(r.unite)) || null; }
-function dirName(unite) { const p = dirOf({ unite }); return p ? p.nom : "la direction de l’unité"; }
+function dirsOf(r) { return state.annuaire.filter(p => p.role === "directeur" && (p.unites || []).includes(r.unite)); }
+function joinMots(l, mot) { return l.length < 2 ? (l[0] || "") : l.slice(0, -1).join(", ") + " " + mot + " " + l[l.length - 1]; }
+function dirName(unite) { const l = dirsOf({ unite }).map(p => p.nom); return l.length ? joinMots(l, "ou") : "la direction de l’unité"; }
+function dirNames(mot) { const l = state.annuaire.filter(p => p.role === "directeur").map(p => p.nom); return l.length ? joinMots(l, mot || "et") : "la direction"; }
 function chefName() { const p = state.annuaire.find(x => x.role === "chef"); return p ? p.nom : "le chef d’établissement"; }
 
 /* ---------- Calculs et points de vigilance ---------- */
@@ -614,7 +617,7 @@ function renderMine() {
 function renderTodo() {
   const m = me(), vis = state.requests.filter(r => m.unites.includes(r.unite) && r.status !== "brouillon");
   const todo = vis.filter(r => r.status === "soumise").sort(byDate);
-  const units = m.unites.map(u => ({ college: "du collège", lycee: "du lycée", sup: "du pôle supérieur" }[u])).filter(Boolean).join(" et ");
+  const units = joinMots(m.unites.map(u => ({ college: "du collège", lycee: "du lycée", sup: "du pôle supérieur" }[u])).filter(Boolean), "et");
   return '<div class="page-head"><div><h1>À traiter</h1><p>Demandes ' + esc(units) + " en attente de votre décision. " + esc(chefName()) + " est informé de chacune.</p></div></div>" +
     '<div class="tiles">' + tile(todo.length, "en attente de décision", "warn") + tile(vis.filter(r => r.status === "complements").length, "compléments demandés", "info") + tile(vis.filter(r => r.status === "validee" && daysUntil(r.dateDebut) >= 0).length, "validées à venir", "ok") + "</div>" +
     listOf(todo.map(r => reqRow(r)), "Aucune demande en attente. Tout est à jour.");
@@ -692,7 +695,7 @@ function renderCal() {
 const CHECKLIST_REF = [
   ["Définir le projet", ["Déterminer les objectifs pédagogiques et éducatifs", "Identifier les enseignants et accompagnateurs responsables", "Choisir la destination et le programme détaillé"]],
   ["Budget et financement", ["Établir les devis : transport, hébergement, entrées, repas", "Préparer le budget à présenter à la direction", "Déterminer la participation financière des familles (part des accompagnateurs comprise)", "Prévoir les subventions ou aides possibles"]],
-  ["Validation", ["Déposer la demande dans l’outil, avec les devis : elle remplace la fiche projet", "Attendre la décision du directeur de l’unité (prévenu automatiquement)", "Rédiger la circulaire d’information aux familles et la faire valider par la direction", "Vie scolaire : la date et les adultes absents lui sont transmis automatiquement"]],
+  ["Validation", ["Déposer la demande dans l’outil, avec les devis : elle remplace la fiche projet", "Attendre la décision de la direction (prévenue automatiquement)", "Rédiger la circulaire d’information aux familles et la faire valider par la direction", "Vie scolaire : la date et les adultes absents lui sont transmis automatiquement"]],
   ["Réservations et logistique", ["Réserver le transport (car, train, avion)", "Réserver l’hébergement si nécessaire", "Réserver les activités et les visites", "Prendre rendez-vous avec Mme Berrami pour fixer le prélèvement ou l’échéancier", "Pour obtenir une réduction ou la gratuité, éditer une liste nominative des élèves à faire signer et tamponner par la direction (en prévoir plusieurs : certains sites la conservent)", "Paniers repas des demi-pensionnaires : le chef de cuisine est prévenu automatiquement à la validation (au moins trois semaines avant le départ)"]],
   ["Communication avec les familles", ["Envoyer la circulaire d’information", "Envoyer les autorisations parentales", "Récupérer les documents nécessaires (autorisations, PAI…)", "Pour les voyages, organiser une réunion d’information"]],
   ["Santé et sécurité", ["Après la déclaration de la sortie au rectorat par la direction, compléter les informations sur Arena", "Voyage à l’étranger : après la déclaration Ariane faite par la direction, en demander la copie", "Voyage : prévoir une trousse de secours et un responsable santé (à demander à la vie scolaire)", "Vérifier les fiches médicales des élèves (PAI, allergies, traitements)", "Voyage : fiche sanitaire remplie par la famille, sous enveloppe fermée au nom de l’élève avec la mention « secret médical » (à rendre au retour)", "Demander aux élèves d’avoir une pièce d’identité", "Pour certains pays, une autorisation de sortie de territoire est nécessaire", "Récupérer votre ordre de mission auprès de l’assistante de direction"]],
@@ -714,7 +717,7 @@ function renderOutils() {
   return '<div class="page-head"><div><h1>Boîte à outils</h1><p>Tout ce qu’il faut pour préparer une sortie ou un voyage au Protectorat, de l’idée au bilan.</p></div>' + (m.role !== "service" ? '<button class="btn primary" data-action="tab" data-view="new">Nouvelle demande</button>' : "") + "</div>" +
     '<nav class="toc" aria-label="Sommaire">' + sections.map(([id, l]) => '<button class="tab" data-action="scroll" data-target="sec-' + id + '">' + l + "</button>").join("") + "</nav>" +
     '<div class="stack">' +
-    c("circuit", "Le circuit d’une demande", '<ol class="ref-list"><li>Vous déposez la demande avec vos devis et pièces jointes : elle remplace la fiche projet.</li><li>Le directeur de l’unité est prévenu par courriel : ' + esc(dirName("college")) + " pour le collège, " + esc(dirName("lycee")) + " pour le lycée et le pôle supérieur. " + esc(chefName()) + " est informé de chaque demande et peut arbitrer.</li><li>Il valide, demande des compléments ou refuse ; vous recevez sa décision par courriel.</li><li>Dès la validation, la comptabilité, la vie scolaire, le secrétariat et, s’il y a des demi-pensionnaires, le chef de cuisine sont prévenus automatiquement.</li><li>Vous suivez vos étapes dans l’outil et récupérez l’autorisation parentale pré-remplie.</li></ol>") +
+    c("circuit", "Le circuit d’une demande", '<ol class="ref-list"><li>Vous déposez la demande avec vos devis et pièces jointes : elle remplace la fiche projet.</li><li>La direction est prévenue par courriel : ' + esc(dirNames()) + ", quelle que soit l’unité, ainsi que " + esc(chefName()) + ", qui peut arbitrer.</li><li>" + esc(dirNames("ou")) + " valide, demande des compléments ou refuse ; vous recevez la décision par courriel.</li><li>Dès la validation, la comptabilité, la vie scolaire, le secrétariat et, s’il y a des demi-pensionnaires, le chef de cuisine sont prévenus automatiquement.</li><li>Vous suivez vos étapes dans l’outil et récupérez l’autorisation parentale pré-remplie.</li></ol>") +
     c("checklist", "Checklist d’organisation", '<p class="hint" style="margin-bottom:12px">Après validation, cette liste devient interactive dans votre demande, adaptée au type de sortie.</p><div class="ref-group">' + CHECKLIST_REF.map(([t, items]) => "<div><h3>" + esc(t) + "</h3><ul>" + items.map(i => "<li>" + esc(i) + "</li>").join("") + "</ul></div>").join("") + "</div>") +
     c("regles", "Règles à connaître", '<p class="hint" style="margin-bottom:12px">D’après le guide ministériel relatif aux sorties et voyages scolaires du second degré (octobre 2023), adapté au fonctionnement de l’établissement.</p><div class="ref-group">' + RULES.map(([t, items]) => "<div><h3>" + esc(t) + "</h3><ul>" + items.map(i => "<li>" + esc(i) + "</li>").join("") + "</ul></div>").join("") + "</div>") +
     c("modeles", "Modèles de documents", '<div class="stack"><div class="row between"><h3>Autorisation parentale</h3><button class="btn small" data-action="copy-auth" data-id="">Copier le modèle</button></div><p class="hint">Après validation, l’outil la pré-remplit avec le lieu, les dates et les transports de votre sortie.</p>' + autorisationDoc(null) + "</div>") +
@@ -722,14 +725,14 @@ function renderOutils() {
       "<div><h3>Restauration et paniers repas</h3><ul><li>Les repas sont préparés sur place par les équipes de cuisine, avec le prestataire Sodexo.</li><li>Les paniers repas des demi-pensionnaires se commandent au moins trois semaines avant le départ : l’outil prévient le chef de cuisine dès la validation.</li><li>Retrait à la cantine entre 7 h 30 et 10 h, le jour de la sortie.</li></ul></div>" +
       "<div><h3>Adresse de l’établissement</h3><ul><li>" + esc(ETAB.nom) + ", " + esc(ETAB.statut.toLowerCase()) + "</li><li>" + esc(ETAB.adresse) + "</li><li>Utile pour les listes nominatives, les réservations et les devis.</li></ul></div>" +
       "<div><h3>Financement</h3><ul><li>Pistes : participation des familles, budget pédagogique, taxe d’apprentissage, APEL.</li><li>La répartition est arrêtée par la direction au moment de la validation.</li><li>Le coût des accompagnateurs est intégré au coût par élève.</li></ul></div></div>") +
-    c("contacts", "Contacts", kv([["Direction du collège", dirName("college")], ["Direction du lycée et du pôle supérieur", dirName("lycee")], ["Chef d’établissement", chefName()], ["Comptabilité", "Mme Berrami : prélèvement et échéancier"], ["Vie scolaire", "emploi du temps, responsable santé des voyages"], ["Assistante de direction", "ordres de mission"], ["Chef de cuisine", "paniers repas"], ["Accueil", ETAB.tel + " · " + ETAB.mail + ", " + ETAB.horaires]]) + '<p style="margin-top:12px"><a href="' + ETAB.site + '" target="_blank" rel="noopener">Site de l’établissement</a></p>') +
+    c("contacts", "Contacts", kv([...state.annuaire.filter(p => p.role === "directeur").map(p => [p.titre || "Direction", p.nom]), ["Chef d’établissement", chefName()], ["Comptabilité", "Mme Berrami : prélèvement et échéancier"], ["Vie scolaire", "emploi du temps, responsable santé des voyages"], ["Assistante de direction", "ordres de mission"], ["Chef de cuisine", "paniers repas"], ["Accueil", ETAB.tel + " · " + ETAB.mail + ", " + ETAB.horaires]]) + '<p style="margin-top:12px"><a href="' + ETAB.site + '" target="_blank" rel="noopener">Site de l’établissement</a></p>') +
     "</div>";
 }
 
 /* ---------- Détail d'une demande ---------- */
 function renderDetail(r) {
   const m = me(), s = STATUS[r.status] || STATUS.brouillon, t = totals(r);
-  const dir = dirOf(r) || { nom: "à déterminer", titre: "selon l’unité choisie" };
+  const dirs = dirsOf(r);
   const isAuthor = m.email === r.author.email;
   const isDir = m.role === "directeur" && m.unites.includes(r.unite);
   const isChef = m.role === "chef";
@@ -740,7 +743,7 @@ function renderDetail(r) {
   h += '<div class="card d-head"><div class="row between"><span class="hint">' + esc(code(r)) + " · déposée par " + esc(r.author.name) + '</span><span class="pill ' + s.cls + '">' + s.label + "</span></div><h1>" + esc(r.titre || "Sans titre") + "</h1>" +
     '<div class="row"><span class="chip">' + esc(unitLabel(r)) + '</span><span class="chip">' + esc((TYPES[r.type] || TYPES.sortie).chip) + "</span>" + (interne(r) ? "" : '<span class="chip">' + (r.destination === "etranger" ? "Étranger : " + esc(r.pays || "pays à préciser") : "France") + "</span>") + "</div>" +
     "<p><strong>" + esc(dateRange(r)) + "</strong>" + esc(horaires(r)) + " · " + esc(r.lieu || "lieu à préciser") + "</p>" +
-    '<p class="hint">Décision : ' + esc(dir.nom) + (dir.titre ? " (" + esc(dir.titre.toLowerCase()) + ")" : "") + " · consultation et arbitrage : " + esc(chefName()) + "</p></div>";
+    '<p class="hint">Décision : ' + esc(dirs.length ? joinMots(dirs.map(p => p.nom), "ou") : "à déterminer selon l’unité choisie") + " · consultation et arbitrage : " + esc(chefName()) + "</p></div>";
 
   const last = [...r.historique].reverse().find(x => x.comment);
   if (isAuthor && r.status === "complements") h += '<div class="card" style="border:2px solid var(--info)"><h2>Compléments demandés</h2>' + (last ? "<p><strong>" + esc(last.who) + "</strong> : « " + esc(last.comment) + " »</p>" : "") + '<div class="actions" style="margin-top:12px"><button class="btn primary" data-action="edit" data-id="' + r.id + '">Compléter ma demande</button></div></div>';
@@ -748,7 +751,7 @@ function renderDetail(r) {
   if (r.status === "refusee" && last) h += '<div class="card" style="border:2px solid var(--bad)"><h2>Demande non retenue</h2><p><strong>' + esc(last.who) + "</strong> : « " + esc(last.comment) + " »</p></div>";
 
   if (isDir && r.status === "soumise") h += renderDecision(r);
-  if (isChef && r.status !== "brouillon") h += renderChefPanel(r, dir);
+  if (isChef && r.status !== "brouillon") h += renderChefPanel(r, dirs);
   if (m.role === "service" && r.taches && m.service in r.taches) {
     const svc = m.service;
     h += '<div class="card decision"><h2>Pour vous : ' + esc(SERVICES[svc].task.toLowerCase()) + "</h2>" + svcDetails(r, svc) + '<div class="actions" style="margin-top:14px"><button class="btn ' + (r.taches[svc] ? "" : "ok") + '" data-action="task" data-id="' + r.id + '" data-fait="' + (r.taches[svc] ? "0" : "1") + '"' + dis + ">" + (r.taches[svc] ? "Marquer comme non fait" : "Marquer comme fait") + "</button></div></div>";
@@ -804,18 +807,19 @@ function renderDecision(r) {
     '<div class="actions"><button class="btn ok" data-action="decide" data-decision="validee" data-id="' + r.id + '"' + dis + '>Valider la demande</button><button class="btn info" data-action="decide" data-decision="complements" data-id="' + r.id + '"' + dis + '>Demander des compléments</button><button class="btn danger" data-action="decide" data-decision="refusee" data-id="' + r.id + '"' + dis + ">Refuser</button></div>" +
     '<p class="hint">Après validation, ' + esc(r.author.name) + ", " + servicesNoms(r) + (repasAPrevoir(r) ? " (" + plural(num(r.nbDP), "panier") + " repas)" : "") + " reçoivent un courriel. " + esc(chefName()) + " est en copie.</p></section>";
 }
-function renderChefPanel(r, dir) {
+function renderChefPanel(r, dirs) {
   const dis = state.busy ? " disabled" : "";
-  return '<section class="card stack" id="chef-panel" style="border:2px solid var(--accent)"><div><h2>Consultation et arbitrage</h2><p class="hint">La décision revient à ' + esc(dir.nom) + ". Vous pouvez lui transmettre un avis, ou trancher vous-même : votre arbitrage remplace sa décision et chacun en est informé.</p></div>" +
-    '<div class="field"><label for="avis-comment">Avis transmis à ' + esc(dir.nom) + '</label><textarea id="avis-comment"></textarea><span class="err" id="avis-err"></span></div>' +
+  const noms = dirs.map(p => p.nom), plusieurs = noms.length > 1, ou = noms.length ? joinMots(noms, "ou") : "la direction de l’unité";
+  return '<section class="card stack" id="chef-panel" style="border:2px solid var(--accent)"><div><h2>Consultation et arbitrage</h2><p class="hint">La décision revient à ' + esc(ou) + ". Vous pouvez " + (plusieurs ? "leur" : "lui") + " transmettre un avis, ou trancher vous-même : votre arbitrage remplace " + (plusieurs ? "leur" : "sa") + " décision et chacun en est informé.</p></div>" +
+    '<div class="field"><label for="avis-comment">Avis transmis à ' + esc(noms.length ? joinMots(noms, "et") : "la direction de l’unité") + '</label><textarea id="avis-comment"></textarea><span class="err" id="avis-err"></span></div>' +
     '<div class="actions"><button class="btn" data-action="avis" data-id="' + r.id + '"' + dis + '>Envoyer mon avis</button></div><hr style="margin:4px 0">' +
     '<div class="field"><label for="arb-decision">Arbitrage</label><select id="arb-decision">' +
     [["validee", "Valider la demande"], ["complements", "Renvoyer à " + r.author.name + " pour compléments"], ["refusee", "Refuser la demande"]]
       .filter(([v]) => v !== r.status).map(([v, l]) => '<option value="' + v + '">' + esc(l) + "</option>").join("") + "</select>" +
     '<span class="hint">' + (r.status === "validee" ? "Un renvoi pour compléments suspend la validation : les services en sont prévenus."
       : r.status === "complements" ? "Des compléments sont déjà demandés : la demande est chez " + esc(r.author.name) + "."
-      : "Après un renvoi pour compléments, la demande complétée repasse par la décision de " + esc(dir.nom) + ".") + "</span></div>" +
-    '<div class="field"><label for="arb-comment">Motif de l’arbitrage</label><textarea id="arb-comment" placeholder="Transmis à l’organisateur et au directeur de l’unité. Pour un renvoi, précisez les compléments attendus."></textarea><span class="err" id="arb-err"></span></div>' +
+      : "Après un renvoi pour compléments, la demande complétée repasse par la décision de " + esc(ou) + ".") + "</span></div>" +
+    '<div class="field"><label for="arb-comment">Motif de l’arbitrage</label><textarea id="arb-comment" placeholder="Transmis à l’organisateur et à la direction. Pour un renvoi, précisez les compléments attendus."></textarea><span class="err" id="arb-err"></span></div>' +
     '<div class="actions"><button class="btn primary" data-action="arbitrate" data-id="' + r.id + '"' + dis + ">Arbitrer</button></div></section>";
 }
 function autorisationText(r) {
@@ -997,15 +1001,15 @@ function syncForm() {
   lab("nbDP", dedans ? "Nombre de paniers repas" : "Dont demi-pensionnaires");
   $("#titre").placeholder = dedans ? "Ex. : Spectacle de théâtre en anglais" : "Ex. : Visite de l’exposition sur le corps humain";
   $("#lieu").placeholder = dedans ? "Ex. : salle polyvalente" : "Ex. : Cité des sciences et de l’industrie, Paris 19e";
-  const x = readForm(), t = totals(x), dir = x.unite ? dirOf(x) : null;
+  const x = readForm(), t = totals(x), dirs = x.unite ? dirsOf(x) : [];
   state.formDraft = x;
-  $("#unit-dir").textContent = x.unite ? (dir ? "Décision : " + dir.nom + " (" + (dir.titre || "").toLowerCase() + "). " + chefName() + " est informé et peut arbitrer." : "Aucun directeur n’est enregistré pour cette unité : prévenez l’administrateur de l’outil.") : "L’unité du projet détermine qui décide : " + dirName("college") + " pour le collège, " + dirName("lycee") + " pour le lycée et le pôle supérieur.";
+  $("#unit-dir").textContent = x.unite ? (dirs.length ? "Décision : " + joinMots(dirs.map(p => p.nom), "ou") + ". " + chefName() + " est informé et peut arbitrer." : "Aucun directeur n’est enregistré pour cette unité : prévenez l’administrateur de l’outil.") : "Décision : " + dirNames("ou") + ", quelle que soit l’unité. " + chefName() + " est informé et peut arbitrer.";
   if (x.unite) { const eu = $("#err-unite"); if (eu) eu.textContent = ""; $$('input[name="unite"]').forEach(i => i.classList.remove("invalid")); }
   $("#live-total").textContent = eur(t.total);
   $("#live-per").textContent = t.n ? eur(t.parEleve) : "–";
   $("#ratio").textContent = x.accompagnateurs.length && t.n ? "Encadrement : " + encadrement(x.accompagnateurs.length, t.n) + "." : "";
   $("#live-vig").innerHTML = renderVig(vigilance(x));
-  $("#submit-hint").textContent = dir ? "La demande sera transmise à " + dir.nom + " ; " + chefName() + " en sera informé." : "Choisissez l’unité pour savoir à qui la demande sera transmise.";
+  $("#submit-hint").textContent = dirs.length ? "La demande sera transmise à " + joinMots(dirs.map(p => p.nom), "et") + " ; " + chefName() + " en sera informé." : "Choisissez l’unité pour savoir à qui la demande sera transmise.";
   $("#devis-list").innerHTML = state.formPieces.map((p, i) => "<li><span>" + esc(p.nom) + '</span><button type="button" class="btn small ghost" data-action="del-piece" data-i="' + i + '">Retirer</button></li>').join("") +
     state.formFiles.map((f2, i) => "<li><span>" + esc(f2.name) + ' <span class="hint">(à enregistrer)</span></span><button type="button" class="btn small ghost" data-action="del-file" data-i="' + i + '">Retirer</button></li>').join("");
 }
@@ -1047,8 +1051,8 @@ async function saveRequest(mode) {
     if (mode === "submit") {
       const res = await callWorkflow({ action: "soumettre", id });
       state.flashErr = false;
-      const dir = dirOf(x);
-      state.flash = "Demande transmise à " + (dir ? dir.nom : "la direction") + "." + bilanCourriels(res);
+      const dirs = dirsOf(x);
+      state.flash = "Demande transmise à " + (dirs.length ? joinMots(dirs.map(p => p.nom), "et") : "la direction") + "." + bilanCourriels(res);
     } else { state.flashErr = false; state.flash = "Brouillon enregistré."; }
     state.busy = false; state.formReady = null;
     await go("detail", id, { keepFlash: true });
@@ -1104,7 +1108,7 @@ function decide(id, decision) {
 }
 function arbitrate(id) {
   const decision = $("#arb-decision").value, comment = $("#arb-comment").value.trim();
-  if (!comment) { $("#arb-err").textContent = (decision === "complements" ? "Précisez les compléments attendus" : "Indiquez le motif de votre arbitrage") + " : il est transmis à l’organisateur et au directeur de l’unité."; $("#arb-comment").classList.add("invalid"); $("#arb-comment").focus(); return; }
+  if (!comment) { $("#arb-err").textContent = (decision === "complements" ? "Précisez les compléments attendus" : "Indiquez le motif de votre arbitrage") + " : il est transmis à l’organisateur et à la direction."; $("#arb-comment").classList.add("invalid"); $("#arb-comment").focus(); return; }
   const r = state.current;
   act({ action: "arbitrer", id, decision, commentaire: comment },
     decision === "complements" ? "Demande renvoyée à " + (r ? r.author.name : "l’organisateur") + " pour compléments." : "Arbitrage enregistré.", "#arb-err");
